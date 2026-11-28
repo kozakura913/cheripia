@@ -180,7 +180,7 @@ const bskyPostRecordKey = ref<string | null>(null);
 const bskyExpanded = ref(false);
 const bskyHeight = ref(150);
 let bskyExpandedByUser = false;
-// Cheripia: Blueskyの埋め込み解決失敗（non-okレスポンス、did欠落、ネットワークエラーなど）を記録するステート
+// Cheripia: Bluesky埋め込みの恒久的な解決失敗を記録するステート
 const bskyEmbedUnavailable = ref(false);
 
 onActivated(() => {
@@ -312,14 +312,16 @@ async function openBskyEmbed() {
 					bskyEmbedUnavailable.value = true;
 				}
 			} else {
-				// Cheripia: OK以外のレスポンスでは展開ボタンを無効化するための失敗を記録し、切り分け用に開発ログを残す
-				bskyEmbedUnavailable.value = true;
+				// Cheripia: 恒久的なクライアントエラーのみ展開を無効にし、429および5xxでは再試行を許可する。
+				if (bskyApiRes.status >= 400 && bskyApiRes.status < 500 && bskyApiRes.status !== 429) {
+					bskyEmbedUnavailable.value = true;
+				}
 				if (_DEV_) {
 					console.warn(`[HTTP${bskyApiRes.status}] Failed to resolve bsky handle`);
 				}
 			}
 		} catch (err) {
-			bskyEmbedUnavailable.value = true;
+			// Cheripia: ネットワークエラーなどの一時的な障害が発生した場合でも、ボタンは表示されたままとなり、次回のクリックで再試行されます。
 			if (_DEV_) {
 				console.warn('Failed to resolve bsky handle', err);
 			}
